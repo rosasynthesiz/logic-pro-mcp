@@ -96,25 +96,54 @@ def close_window(root, title: str) -> bool:
 
 
 # ---------------------------------------------------------------- control bar
+# Logic 13 splits the control bar in two elements that are both described "Control Bar": an AXToolbar
+# holding the transport (Play/Record/Cycle/..., Transport Display with tempo, playhead, signatures) and
+# an AXGroup holding only the view toggles. Logic 12.3 had a single AXGroup. Search the toolbar first.
+_BAR_ROLES = ("AXToolbar", "AXGroup")
+_BAR_DEPTH = 8
+
+
+def control_bars(win) -> list:
+    if win is None:
+        return []
+    bars = ax.find_all(win, lambda el: ax.role(el) in _BAR_ROLES and ax._s(ax.desc(el)) == "Control Bar",
+                       max_depth=2, limit=4)
+    return sorted(bars, key=lambda el: _BAR_ROLES.index(ax.role(el)))
+
+
 def control_bar(win):
-    return ax.find(win, role_="AXGroup", desc_="Control Bar", max_depth=2)
+    bars = control_bars(win)
+    return bars[0] if bars else None
+
+
+def _in_bars(win, pred):
+    for cb in control_bars(win):
+        hit = ax.find_all(cb, pred, max_depth=_BAR_DEPTH, limit=1)
+        if hit:
+            return hit[0]
+    return None
+
+
+def _label_is(v, name: str) -> bool:
+    """Exact label, or the label followed by a key-equivalent hint ('Go to Beginning   ↩' in Logic 13)."""
+    s = (ax._s(v) or "").strip()
+    return s == name or s.startswith(name + " ")
 
 
 def bar_control(win, key: str):
+    """Logic 12.3 put the name in AXTitle; Logic 13 leaves the title empty and uses AXDescription."""
     name = BAR_TOGGLES.get(key, key)
-    cb = control_bar(win)
-    return ax.find(cb, title_=name, max_depth=3) if cb else None
+    return _in_bars(win, lambda el: ax.role(el) in ("AXCheckBox", "AXButton")
+                    and (_label_is(ax.title(el), name) or _label_is(ax.desc(el), name)))
 
 
 def tempo_slider(win):
-    cb = control_bar(win)
-    return ax.find(cb, role_="AXSlider", desc_="Tempo", max_depth=4) if cb else None
+    return _in_bars(win, lambda el: ax.role(el) == "AXSlider" and ax._s(ax.desc(el)) == "Tempo")
 
 
 def playhead_sliders(win) -> dict:
     """bar/beat/division/tick sliders of the first 'Playhead Position' group."""
-    cb = control_bar(win)
-    grp = ax.find(cb, role_="AXGroup", desc_="Playhead Position", max_depth=3) if cb else None
+    grp = _in_bars(win, lambda el: ax.role(el) == "AXGroup" and ax._s(ax.desc(el)) == "Playhead Position")
     if grp is None:
         return {}
     return {str(ax.desc(s)): s for s in ax.children(grp) if ax.role(s) == "AXSlider"}
@@ -129,9 +158,8 @@ def transport_snapshot(win) -> dict:
     out["tempo"] = _num(ax.value(t)) if t is not None else None
     ph = playhead_sliders(win)
     out["position"] = {k: _num(ax.value(v)) for k, v in ph.items()} if ph else None
-    cb = control_bar(win)
     for d in ("Time Signature", "Key Signature"):
-        el = ax.find(cb, role_="AXPopUpButton", desc_=d, max_depth=4) if cb else None
+        el = _in_bars(win, lambda e, d=d: ax.role(e) == "AXPopUpButton" and ax._s(ax.desc(e)) == d)
         out[d.lower().replace(" ", "_")] = str(ax.value(el)) if el is not None else None
     return out
 
