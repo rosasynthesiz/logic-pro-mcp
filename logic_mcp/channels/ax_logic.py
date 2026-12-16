@@ -181,13 +181,23 @@ def list_regions(win, track: int | None = None) -> list[dict]:
     area = tracks_area(win)
     if area is None:
         return []
+    # Logic Pro 13: lane descriptions can be shifted several rows from the regions they
+    # hold; the lane's y is correct. Name a lane by the track header that shares its y.
+    heads = {}
+    for item in track_items(win):
+        hr = screen.element_rect(item)
+        if hr is not None:
+            heads[round(hr[1])] = str(ax.desc(item) or "")
     out = []
     for lane in region_items(area):
-        m = TRACK_RE.match(str(ax.desc(lane) or ""))
+        lr = screen.element_rect(lane)
+        header_desc = heads.get(round(lr[1])) if lr is not None else None
+        lane_desc = header_desc if header_desc is not None else str(ax.desc(lane) or "")
+        m = TRACK_RE.match(lane_desc)
         idx = int(m.group(1)) if m else None
         if track is not None and idx != track:
             continue
-        lane_name = m.group(2) if m else str(ax.desc(lane) or "")
+        lane_name = m.group(2) if m else lane_desc
         for r in ax.children(lane):
             if ax.role(r) not in ("AXLayoutItem", "AXImage", "AXGroup"):
                 continue
@@ -195,6 +205,10 @@ def list_regions(win, track: int | None = None) -> list[dict]:
             if not name:
                 continue
             rect = screen.element_rect(r)
+            # Offscreen tracks can lose their header altogether. Keep named regions
+            # without geometry on those lanes, while ignoring the visible blank lane.
+            if heads and header_desc is None and (m is None or rect is not None):
+                continue
             out.append({
                 "track": idx,
                 "track_name": lane_name,

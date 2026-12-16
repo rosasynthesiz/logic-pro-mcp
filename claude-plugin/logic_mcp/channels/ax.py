@@ -39,7 +39,20 @@ def actions(el) -> list[str]:
 
 
 def children(el) -> list:
-    return list(attr(el, A_CHILDREN) or [])
+    """Logic Pro 13: one bad child fails the whole bulk read with kAXErrorFailure
+    (-25200), which hid every arrangement lane. Fall back to reading children one at a time."""
+    err, val = AS.AXUIElementCopyAttributeValue(el, A_CHILDREN, None)
+    if err == 0:
+        return list(val or [])
+    if err != -25200:
+        return []
+    err, n = AS.AXUIElementGetAttributeValueCount(el, A_CHILDREN, None)
+    out = []
+    for i in range(n if err == 0 else 0):
+        e, v = AS.AXUIElementCopyAttributeValues(el, A_CHILDREN, i, 1, None)
+        if e == 0 and v:
+            out.append(v[0])
+    return out
 
 
 def role(el) -> str | None: return attr(el, A_ROLE)
