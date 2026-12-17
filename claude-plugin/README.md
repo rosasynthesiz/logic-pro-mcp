@@ -1,6 +1,6 @@
 # Logic Pro MCP (Claude plugin)
 
-Lets Claude drive Logic Pro on your Mac: transport, tracks, mixer levels, plug-in parameters, bounce and stems, delivery to your own cloud storage through your own rclone setup, level measuring and balancing. Every change is read back from Logic and reported as confirmed, uncertain or failed. The plugin adds one MCP server (12 tools, 7 resources) and one skill that teaches Claude how to use them. It runs locally on your Mac.
+Lets Claude drive Logic Pro on your Mac: transport, tracks, mixer levels, plug-in parameters, bounce and stems, delivery to your own cloud storage through your own rclone setup, level measuring and balancing. Every change is read back from Logic and reported as confirmed, uncertain or failed. The plugin adds one MCP server (13 tools, 7 resources) and one skill that teaches Claude how to use them. It runs locally on your Mac.
 
 ## Install
 

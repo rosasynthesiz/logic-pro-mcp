@@ -28,7 +28,7 @@ INCLUDED = [
     "leveling.py",
     "markers.py",
     "plugins.py",
-    "projectdata.py",
+    "projectdata.py", "snapshot.py",
     "result.py",
     "server.py",
     "target.py",

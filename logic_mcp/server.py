@@ -16,7 +16,7 @@ if not INSPECT_ONLY and sys.platform != "darwin":
     raise RuntimeError("Logic Pro control requires macOS. Set LOGIC_MCP_INSPECT_ONLY=1 for schema inspection only; all operations will be disabled.")
 
 if not INSPECT_ONLY:
-    from . import (audio as audiolib, doctor, export, leveling, markers, plugins as plugs, projectdata, target,
+    from . import (audio as audiolib, doctor, export, leveling, markers, plugins as plugs, projectdata, snapshot, target,
                    upload as uploader)
     from .channels import applescript, ax, ax_logic, dialogs, keys, osc, palette, screen
     from .channels.midi import MCU_BUTTONS, MMC, bus
@@ -1159,6 +1159,96 @@ def res_mixer() -> str:
         "feedback_age_seconds": snap["age"],
         "note": "bank shows the 8 strips currently on the surface, read from Logic's own feedback",
     })
+
+
+_snapshot: dict | None = None
+
+
+@mcp.tool()
+@_runtime_required
+def logic_snapshot(
+    action: Literal["take", "tracks", "track", "regions", "other_strips"] = "take",
+    track: int | None = None,
+    path: str | None = None,
+) -> dict:
+    """Read-only snapshot of the WHOLE project: every track with stack parent, regions (position, length,
+    mute), fader dB, pan, mute/solo, inserts with bypass, sends with levels, output, automation mode.
+
+    action='take' reads Logic (30-60 s, the Mixer must be uncovered and left alone meanwhile), keeps the
+    result in memory and returns a summary. If `path` is supplied, it also creates a private JSON file
+    there without replacing an existing file. The other actions answer from that last snapshot without touching Logic: 'tracks' is a compact
+    table, 'track' is everything about track number `track`, 'regions' lists one track's regions, and
+    'other_strips' lists mixer strips without an assigned track, including All-only channels when
+    their coverage can be verified. Take a new one after changing anything.
+    Address tracks by NUMBER: names repeat. It edits nothing; it opens, resizes and scrolls the
+    Mixer window. Regions of tracks hidden in collapsed stacks come from the last save."""
+    global _snapshot
+    if action == "take":
+        _snapshot = None
+        pid = _pid()
+        if not pid or _win() is None:
+            reason, fix = _why_no_win()
+            return fail("snapshot", reason, fix=fix)
+        playing = _playing()
+        if playing is None:
+            return fail("snapshot", "cannot verify stopped transport", fix="check transport readback first")
+        if playing:
+            return fail("snapshot", "transport is running", fix="stop playback first: automation moves faders while it plays")
+        try:
+            _snapshot = snapshot.take(ax.app(pid), pid)
+        except RuntimeError as e:
+            return fail("snapshot", str(e))
+        out = None
+        if path:
+            try:
+                out = snapshot.write_json_exclusive(path, _snapshot)
+            except FileExistsError:
+                return fail("snapshot", "the requested output file already exists", fix="give another path")
+            except OSError as e:
+                return fail("snapshot", f"could not create the requested output file: {e.strerror or type(e).__name__}")
+        t = _snapshot["tracks"]
+        return ok("snapshot", **({"path": out} if out else {}), tracks=len(t), regions=sum(len(x["regions"]) for x in t),
+                  strips_matched=sum(1 for x in t if x["strip"]), other_strips=len(_snapshot["other_strips"]),
+                  **{k: _snapshot[k] for k in ("project", "taken_at", "seconds", "project_last_saved",
+                                               "stack_parents", "hidden_tracks", "strip_name_differs", "other_strips_complete",
+                                               "warnings")})
+    if _snapshot is None:
+        return fail("snapshot", "no snapshot yet in this session", fix="logic_snapshot(action='take')")
+    if action == "tracks":
+        rows = []
+        for x in _snapshot["tracks"]:
+            s = x["strip"] or {}
+            mixer_unavailable = x["strip"] is None or s.get("unread")
+            mixer_warnings = s.get("mixer_warnings", [])
+            if x["strip"] is None:
+                mixer_warnings = ["No Mixer strip could be matched to this track."]
+            elif s.get("unread") and not mixer_warnings:
+                mixer_warnings = ["Could not read the Mixer strip controls."]
+            elif s.get("unclassified_slots"):
+                mixer_warnings = [*mixer_warnings, "Insert and send counts include confirmed slots only."]
+            rows.append({"number": x["number"], "name": x["name"], "parent": x.get("stack_parent"),
+                         "db": s.get("volume_text"), "pan": s.get("pan"), "mute": s.get("mute"),
+                         "output": s.get("output"),
+                         "inserts": None if mixer_unavailable else len(s.get("inserts") or []),
+                         "sends": None if mixer_unavailable else len(s.get("sends") or []),
+                         "mixer_warnings": mixer_warnings, "regions": len(x["regions"]),
+                         "regions_complete": x.get("regions_complete"), "regions_warning": x.get("regions_warning")})
+        return ok("snapshot", taken_at=_snapshot["taken_at"], tracks=rows)
+    if action == "other_strips":
+        return ok("snapshot", taken_at=_snapshot["taken_at"], strips=_snapshot["other_strips"],
+                  complete=_snapshot["other_strips_complete"], warnings=_snapshot["warnings"])
+    hit = next((x for x in _snapshot["tracks"] if x["number"] == track), None)
+    if hit is None:
+        return fail("snapshot", f"no track number {track} in the snapshot")
+    if action == "track":
+        return ok("snapshot", taken_at=_snapshot["taken_at"], track=hit)
+    saved_region_info = {}
+    if hit.get("regions_source") == "last save":
+        saved_region_info = {"regions_source": hit["regions_source"], "hidden_in_stack": hit["hidden_in_stack"],
+                             "project_last_saved": _snapshot["project_last_saved"]}
+    return ok("snapshot", taken_at=_snapshot["taken_at"], number=track, name=hit["name"],
+              regions=hit["regions"], regions_complete=hit.get("regions_complete"),
+              regions_warning=hit.get("regions_warning"), **saved_region_info)
 
 
 @mcp.resource("logic://regions")

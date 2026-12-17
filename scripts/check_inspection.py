@@ -28,7 +28,7 @@ async def check():
             assert 'SCHEMA INSPECTION ONLY' in init.instructions
             tools = (await session.list_tools()).tools
             resources = (await session.list_resources()).resources
-            assert len(tools) == 12 and len(resources) == 7
+            assert len(tools) == 13 and len(resources) == 7
             for tool in tools:
                 schema = tool.input_schema
                 args = {key: value(schema['properties'][key]) for key in schema.get('required', [])}
@@ -42,7 +42,7 @@ async def check():
                     assert 'Inspection-only mode' in str(exc), exc
                 else:
                     raise AssertionError(f'Resource unexpectedly succeeded: {resource.uri}')
-    print('PASS: stdio discovery, 12 blocked tools, 7 blocked resources, no native/backend imports')
+    print('PASS: stdio discovery, 13 blocked tools, 7 blocked resources, no native/backend imports')
 
 
 asyncio.run(check())

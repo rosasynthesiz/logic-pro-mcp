@@ -5,7 +5,7 @@ on macOS — transport, tracks, mixer, plug-ins, bounce, delivery — with every
 hands-and-voice control of the faders. Works with both the desktop purchase and the **Creator Studio** subscription
 build (`com.apple.mobilelogic`). Package name `logic-pro-mcp`; the Python module is `logic_mcp`.
 
-**Website:** [rosasynthesiz.com/products/logic-pro-mcp](https://rosasynthesiz.com/products/logic-pro-mcp): what it does, all 12 tools and setup.
+**Website:** [rosasynthesiz.com/products/logic-pro-mcp](https://rosasynthesiz.com/products/logic-pro-mcp): what it does, all 13 tools and setup.
 
 *Not affiliated with or endorsed by Apple. Logic Pro is a trademark of Apple Inc.*
 
@@ -46,7 +46,7 @@ For Glama, use Python 3.12, build step `uv sync --frozen --no-dev`, and command:
 The explicit environment setting in the command keeps hosted instances in
 inspection mode. `Dockerfile.inspection` provides an equivalent local test image.
 Run `uv run python scripts/check_inspection.py` to verify real stdio discovery and
-that all 12 tools and 7 resources refuse execution. This is schema validation,
+that all 13 tools and 7 resources refuse execution. This is schema validation,
 not live Logic Pro validation.
 
 ### Local installation
@@ -81,7 +81,7 @@ Or in one line from your terminal:
 claude plugin install logic-pro-mcp --marketplace rosasynthesiz/logic-pro-mcp
 ```
 
-The plugin lives in the `claude-plugin/` folder (a self-contained copy of the server plus the skill). Installing it adds the `logic-pro` MCP server with its 12 tools and 7 resources, plus the `logic-pro-mcp` skill, which teaches Claude the confirmed / uncertain / failed contract and how to use each tool.
+The plugin lives in the `claude-plugin/` folder (a self-contained copy of the server plus the skill). Installing it adds the `logic-pro` MCP server with its 13 tools and 7 resources, plus the `logic-pro-mcp` skill, which teaches Claude the confirmed / uncertain / failed contract and how to use each tool.
 
 - **What runs:** Claude Code starts `claude-plugin/server.py` with `uv run`, using the dependency versions pinned in `claude-plugin/uv.lock`. `uv` downloads those pinned Python packages (prebuilt wheels) from PyPI the first time it runs.
 - **What it needs:** [uv](https://docs.astral.sh/uv/) installed, Python 3.12 already installed (the plugin never downloads a Python), a Mac with Logic Pro (desktop or Creator Studio), and **Accessibility** and **Automation > System Events** permission (System Settings > Privacy & Security) for the app that runs the server. Claude can check the setup through `logic_system`; the standalone doctor command (`uv run logic-pro-mcp-doctor`) is available when you run this repository from a checkout.
@@ -102,6 +102,7 @@ The plugin lives in the `claude-plugin/` folder (a self-contained copy of the se
 - `logic_project` — launch, activate, quit, open, save, save_as, new, close, undo, redo, info
 - `logic_osc` — control surface: transport, select, mute, solo, volume, pan, bank, channel strip, Channel EQ, plug-in parameters
 - `logic_offline` — rename tracks, folders and mixer groups inside the saved project file, Logic closed
+- `logic_snapshot` — read a whole-project snapshot of tracks, regions and mixer state; saves a private JSON copy only when you provide `path`
 - `logic_keys` — escape hatch: any key chord or named Logic command
 
 Resources: `logic://health`, `logic://transport`, `logic://tracks`, `logic://app`,
@@ -268,7 +269,7 @@ within about 4 of 127, and that path stays `uncertain` rather than overstating i
 
 ## Mix engine
 
-Plain language in, stock plug-in settings out. The engine is a Python module (`logic_mcp/mix.py`); it is not exposed as an MCP tool yet, so the plugin and the server's 12 tools do not include it. *"cut the mud in the strings"* resolves the STRINGS family
+Plain language in, stock plug-in settings out. The engine is a Python module (`logic_mcp/mix.py`); it is not exposed as an MCP tool yet, so the plugin and the server's 13 tools do not include it. *"cut the mud in the strings"* resolves the STRINGS family
 track, opens or creates its Channel EQ, and drives a recipe of parameter targets with readback.
 
 34 recipes, each carrying synonyms, the plug-in it needs, per-source frequency overrides
